@@ -5,12 +5,12 @@
 <p align="center">
   <a href="https://github.com/tonywindy/juzhong/releases/download/v2.0/juzhong-2.0.apk"><img src="docs/download-android.svg" width="216" alt="下载 Android 2.0 安装包 APK"></a>
   &nbsp;
-  <a href="https://github.com/tonywindy/juzhong/releases/download/windows-v1.0-preview/juzhong-windows-1.0-preview.zip"><img src="docs/download-windows.svg" width="216" alt="下载 Windows 1.0 预览版 ZIP"></a>
+  <a href="https://github.com/tonywindy/juzhong/releases/download/windows-v1.0.1-preview/juzhong-windows-1.0.1-preview.zip"><img src="docs/download-windows.svg" width="216" alt="下载 Windows 1.0.1 预览版 ZIP"></a>
 </p>
 
 <p align="center">
   <a href="https://github.com/tonywindy/juzhong/releases/tag/v2.0">Android 2.0 发布说明</a>　·　
-  <a href="https://github.com/tonywindy/juzhong/releases/tag/windows-v1.0-preview">Windows 1.0 预览版说明</a>　·　
+  <a href="https://github.com/tonywindy/juzhong/releases/tag/windows-v1.0.1-preview">Windows 1.0.1 预览版说明</a>　·　
   <a href="LICENSE">MIT 开源</a>
 </p>
 
@@ -77,9 +77,11 @@
 | 平台 | 下载 | 要求 |
 | --- | --- | --- |
 | Android 2.0 | [下载安装包 APK](https://github.com/tonywindy/juzhong/releases/download/v2.0/juzhong-2.0.apk) | Android 7.0 及以上 |
-| Windows 1.0 预览版 | [下载便携版 ZIP](https://github.com/tonywindy/juzhong/releases/download/windows-v1.0-preview/juzhong-windows-1.0-preview.zip) | Windows 10 / 11，.NET Framework 4.8 |
+| Windows 1.0.1 预览版 | [下载便携版 ZIP](https://github.com/tonywindy/juzhong/releases/download/windows-v1.0.1-preview/juzhong-windows-1.0.1-preview.zip) | Windows 10 / 11，.NET Framework 4.8 |
 
 两个版本均提供 SHA256SUMS.txt 校验文件。Android 安装包使用调试签名，Windows 预览版未做代码签名。
+
+如果 Windows 1.0 打开后窗口闪烁，请退出旧版，解压 1.0.1 并运行新版 `Juzhong.exe`。在同一 Windows 账户下会自动读取原有稿件。
 
 从本仓库下载的 Android 1.3 版可直接覆盖安装 2.0，无需卸载。首次启动会将稿件和阅读位置迁移到本地 SQLite 数据库。建议升级前备份重要稿件。自行构建的不同签名版本无法直接覆盖安装。
 

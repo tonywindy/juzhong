@@ -18,7 +18,7 @@ using Ellipse = System.Windows.Shapes.Ellipse;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("句中")]
-[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.0.1.0")]
 
 namespace Juzhong
 {
@@ -42,6 +42,14 @@ namespace Juzhong
         readonly Brush muted = new SolidColorBrush(Color.FromRgb(197,206,206));
         [DllImport("kernel32.dll")] static extern uint SetThreadExecutionState(uint flags);
 
+        internal static Application CreateApplication()
+        {
+            // Select the render path before WPF creates its first window. This setting
+            // is local to Juzhong and does not change the user's display driver settings.
+            RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
+            return new Application();
+        }
+
         [STAThread]
         public static void Main(string[] args)
         {
@@ -49,7 +57,7 @@ namespace Juzhong
             using (var mutex = new Mutex(true, @"Local\Juzhong.Desktop",out first)) {
                 if (!first) { MessageBox.Show("句中已经打开，请在现有窗口中导入稿件。","句中"); return; }
                 try {
-                    var app = new Application();
+                    var app = CreateApplication();
                     string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Juzhong");
                     string file = Path.Combine(folder,"library.json");
                     Library lib = File.Exists(file) ? Library.Load(file) : Library.Example();
@@ -249,11 +257,15 @@ namespace Juzhong
 
         void Bars(bool hide)
         {
+            if (hidden == hide) return;
             hidden = hide;
             foreach (var name in new[]{"Header","Footer"}) {
                 var bar = Get<Grid>(name);
                 bar.IsHitTestVisible = !hide;
-                bar.BeginAnimation(UIElement.OpacityProperty,new DoubleAnimation(hide ? 0 : 1,TimeSpan.FromMilliseconds(175)));
+                double from = bar.Opacity;
+                bar.Opacity = hide ? 0 : 1;
+                bar.BeginAnimation(UIElement.OpacityProperty,new DoubleAnimation(from,bar.Opacity,
+                    TimeSpan.FromMilliseconds(175)) { FillBehavior = FillBehavior.Stop });
             }
         }
 

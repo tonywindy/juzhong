@@ -1,5 +1,13 @@
 # 更新记录
 
+## [Windows 1.0.1 预览版](https://github.com/tonywindy/juzhong/releases/tag/windows-v1.0.1-preview)
+
+> **适用场景**　请用独立设备拍摄，电脑屏幕仅用来提词。应用不拍摄、不录音。
+
+- 针对部分电脑启动后窗口持续闪烁的问题，改用软件渲染。此设置只影响「句中」。
+- 避免重复触发控制栏淡入淡出动画，暂停时恢复控制栏。
+- 本地通过 37 项 Windows 回归检查，覆盖静置画面、窗口尺寸和播放控制。
+
 ## [Windows 1.0 预览版](https://github.com/tonywindy/juzhong/releases/tag/windows-v1.0-preview)
 
 > **适用场景**　请用独立设备拍摄，电脑屏幕仅用来提词。应用不拍摄、不录音。

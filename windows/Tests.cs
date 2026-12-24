@@ -49,12 +49,27 @@ namespace Juzhong
             Pump(45);
         }
 
-        static void Snapshot(string name)
+        static RenderTargetBitmap CaptureFrame()
         {
             var root = desktop.Get<Border>("Frame");
             root.UpdateLayout();
             var shot = new RenderTargetBitmap((int)root.ActualWidth,(int)root.ActualHeight,96,96,PixelFormats.Pbgra32);
             shot.Render(root);
+            return shot;
+        }
+
+        static byte[] FramePixels()
+        {
+            var shot = CaptureFrame();
+            int stride = shot.PixelWidth * 4;
+            var data = new byte[shot.PixelHeight * stride];
+            shot.CopyPixels(data,stride,0);
+            return data;
+        }
+
+        static void Snapshot(string name)
+        {
+            var shot = CaptureFrame();
             var png = new PngBitmapEncoder();
             png.Frames.Add(BitmapFrame.Create(shot));
             using (var f=File.Create(Path.Combine("build",name+".png"))) png.Save(f);
@@ -105,6 +120,18 @@ namespace Juzhong
             w.Show();
             Pump(300);
             var r = desktop.Reader;
+            Check(RenderOptions.ProcessRenderMode == System.Windows.Interop.RenderMode.SoftwareOnly,
+                  "use process-local software rendering at startup");
+            int resizes = 0;
+            SizeChangedEventHandler changed = (sender,e) => resizes++;
+            w.SizeChanged += changed;
+            var initial = FramePixels();
+            for (int i=0; i<8; i++) {
+                Pump(150);
+                if (!initial.SequenceEqual(FramePixels())) throw new Exception("Idle window changed during startup");
+            }
+            Check(resizes == 0 && r.Elapsed == 0 && w.IsVisible, "idle startup frame and geometry stable");
+            w.SizeChanged -= changed;
             Check(r.Lines == 9 && r.Words > 40, "layout text");
             Check(Math.Abs(r.Duration - 60.0*r.Words/lib.rate)<.01, "speech time");
             Press("Next"); Press("Next");
@@ -132,8 +159,13 @@ namespace Juzhong
             Check(!desktop.Get<Border>("Counting").IsVisible, "cancel countdown");
             lib.countdown = false;
             Press("Play");
-            Pump(400);
+            Pump(2250);
+            Check(desktop.Get<Grid>("Header").Opacity == 0 && desktop.Get<Grid>("Footer").Opacity == 0,
+                  "focus mode fades only during playback");
             Press("Play");
+            Pump(250);
+            Check(desktop.Get<Grid>("Header").Opacity == 1 && desktop.Get<Grid>("Footer").Opacity == 1,
+                  "pause restores controls");
             Check(r.Elapsed > .1, "real time playback");
             double then = r.Elapsed;
             Pump(100);
@@ -188,7 +220,8 @@ namespace Juzhong
             directory = Path.Combine(Path.GetTempPath(),"Juzhong-test-"+Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             try {
-                var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+                var app = Desktop.CreateApplication();
+                app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
                 Roundtrip();
                 WindowTest();
                 app.Shutdown();
