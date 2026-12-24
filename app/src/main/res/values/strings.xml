@@ -1,0 +1,12 @@
+<resources>
+    <string name="font_size_value">字号　%1$d</string>
+    <string name="marker_value">位置标记　%1$s</string>
+    <string name="slider_value">%1$s　%2$d%3$s</string>
+    <string name="countdown_disabled">开始倒计时　关闭</string>
+    <string name="countdown_seconds">开始倒计时　%1$d 秒</string>
+    <string name="pace_fixed">滚动方式　固定倍率</string>
+    <string name="pace_cpm">滚动方式　%1$d 字/分钟</string>
+    <string name="estimate">%1$d 字　·　按 %2$d 字/分钟约 %3$s</string>
+    <string name="editor_saved">%1$d 字　·　按 %2$d 字/分约 %3$s　·　已保存</string>
+    <string name="pause_reading">暂停提词</string>
+</resources>
