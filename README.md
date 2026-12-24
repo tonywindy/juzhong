@@ -1,51 +1,94 @@
-# 句中 · Juzhong
+![句中 Juzhong · 让表达，自然发生。老师面对独立摄像机讲课，镜头下方的平板显示台词。](docs/juzhong.webp)
 
-让表达，自然发生。
+<p align="center"><strong>录微课、讲知识、拍口播，用「句中」在镜头旁看台词。</strong></p>
 
-「句中」是一款面向教师微课、教学视频和日常口播的轻量提词器，支持 Android 和 Windows。
+<p align="center">
+  <a href="https://github.com/tonywindy/juzhong/releases/download/v2.0/juzhong-2.0.apk"><img src="docs/download-android.svg" width="216" alt="下载 Android 2.0 安装包 APK"></a>
+  &nbsp;
+  <a href="https://github.com/tonywindy/juzhong/releases/download/windows-v1.0-preview/juzhong-windows-1.0-preview.zip"><img src="docs/download-windows.svg" width="216" alt="下载 Windows 1.0 预览版 ZIP"></a>
+</p>
 
-> **适用场景**　请使用独立的摄像机、相机或另一台手机录制。运行「句中」的手机、平板或电脑仅用作提词屏，应用不拍摄、不录音。
+<p align="center">
+  <a href="https://github.com/tonywindy/juzhong/releases/tag/v2.0">Android 2.0 发布说明</a>　·　
+  <a href="https://github.com/tonywindy/juzhong/releases/tag/windows-v1.0-preview">Windows 1.0 预览版说明</a>　·　
+  <a href="LICENSE">MIT 开源</a>
+</p>
 
-## 下载
+> **录制时请另备摄像设备。** 用摄像机、相机或另一台手机拍摄，运行「句中」的手机、平板或电脑仅用作提词屏。应用离线运行，无需登录，不拍摄、不录音。
+
+## 一篇微课，从写稿到开讲
+
+以《铅笔为什么弯了？》为例。写稿时标出重点，开讲时「光的折射」会显示为珊瑚橙，薄荷绿的「展示光路图」提醒你切换画面。想把微课控制在一分钟内，可以在设置里按目标时长调整语速。
+
+<p align="center">
+  <img src="docs/screenshots/editor.png" width="32%" alt="Android 编辑稿件，给微课添加章节、停顿和重点">
+  <img src="docs/screenshots/lesson.png" width="32%" alt="Android 竖屏提词，光的折射以珊瑚橙突出，展示光路图以薄荷绿提示">
+  <img src="docs/screenshots/settings.png" width="32%" alt="Android 设置，调整语速、自然停顿和阅读位置">
+</p>
+
+<details>
+<summary>复制图中的示例讲稿，粘贴到「编辑」里试一试</summary>
+
+```text
+[章节：观察现象]
+把一支铅笔放进水里，
+你看到了什么？
+[停顿2秒]
+铅笔好像弯了。
+把它拿出来，
+却又是直的。
+
+[章节：寻找原因]
+从水里射出的光，
+斜着进入空气时，
+传播方向发生了改变。
+这就是**光的折射**。
+[提示：展示光路图]
+沿着光线看过去，
+我们看到的笔尖，
+比实际位置更浅。
+
+[章节：课后思考]
+游泳池看起来很浅，
+真的和你看到的一样吗？
+```
+
+</details>
+
+## Android · 横屏专注提词
+
+左图是准备画面，右图是播放画面。开始后，两侧的次要按钮淡出，中央台词的位置和宽度保持不变。轻触正文即可暂停。
+
+<p align="center">
+  <img src="docs/screenshots/lesson-wide.png" width="49%" alt="横屏准备画面，左侧控制播放，右侧调整显示">
+  <img src="docs/screenshots/lesson-focus.png" width="49%" alt="专注模式播放画面，保留暂停、调速和剩余时间">
+</p>
+
+## Windows · 键盘控制提词
+
+解压后打开 `Juzhong.exe`，点左上角的稿件名称即可导入讲稿。按 <kbd>空格</kbd> 播放或暂停，按 <kbd>↑</kbd> <kbd>↓</kbd> 调速，按 <kbd>F11</kbd> 切换全屏。也可以把窗口移到镜头旁的第二块屏幕上。
+
+![Windows 版提词窗口，台词居中，底部显示进度、播放控制和语速](docs/screenshots/windows.png)
+
+支持窗口置顶、文字镜像和本地自动保存。通过 UTF-8 TXT 或 JSON 备份与 Android 版互传稿件。详见 [Windows 版快捷键与构建说明](windows/README.md)。
+
+## 安装与升级
 
 | 平台 | 下载 | 要求 |
 | --- | --- | --- |
-| Android 2.0 | [下载安装包 APK](https://github.com/tonywindy/juzhong/releases/download/v2.0/juzhong-2.0.apk) · [发布说明](https://github.com/tonywindy/juzhong/releases/tag/v2.0) | Android 7.0 及以上 |
-| Windows 1.0 预览版 | [下载便携版 ZIP](https://github.com/tonywindy/juzhong/releases/download/windows-v1.0-preview/juzhong-windows-1.0-preview.zip) · [发布说明](https://github.com/tonywindy/juzhong/releases/tag/windows-v1.0-preview) | Windows 10 / 11，.NET Framework 4.8 |
+| Android 2.0 | [下载安装包 APK](https://github.com/tonywindy/juzhong/releases/download/v2.0/juzhong-2.0.apk) | Android 7.0 及以上 |
+| Windows 1.0 预览版 | [下载便携版 ZIP](https://github.com/tonywindy/juzhong/releases/download/windows-v1.0-preview/juzhong-windows-1.0-preview.zip) | Windows 10 / 11，.NET Framework 4.8 |
 
 两个版本均提供 SHA256SUMS.txt 校验文件。Android 安装包使用调试签名，Windows 预览版未做代码签名。
 
-## Windows 预览版
+从本仓库下载的 Android 1.3 版可直接覆盖安装 2.0，无需卸载。首次启动会将稿件和阅读位置迁移到本地 SQLite 数据库。建议升级前备份重要稿件。自行构建的不同签名版本无法直接覆盖安装。
 
-解压 Windows 预览包后双击 `Juzhong.exe`，无需安装。
-
-点左上方的稿件标题切换或导入讲稿。空格控制播放和暂停，方向键调整语速或定位，F11 切换全屏。支持窗口置顶、文字镜像和本地自动保存。可通过 UTF-8 TXT 或 JSON 备份与 Android 版互传稿件。
-
-![Windows 版提词窗口](docs/screenshots/windows.png)
-
-在仓库根目录运行 `powershell.exe -NoProfile -File .\windows\build.ps1 -Test` 可构建、测试并打包。详见 [Windows 版使用与构建说明](windows/README.md)。
-
-## Android 安装与升级
-
-从本仓库下载的 1.3 版可直接覆盖安装 2.0，无需卸载。首次启动会将稿件和阅读位置迁移到本地 SQLite 数据库。建议升级前备份重要稿件。自行构建的不同签名版本无法直接覆盖安装。
-
-## 快速开始
+## Android 快速开始
 
 1. 点「稿件」新建、选择或导入讲稿，点「编辑」输入或粘贴台词。编辑时自动保存。
 2. 把提词屏放在镜头附近。在「设置」调整阅读位置、字号和行距，可选镜像、纯黑背景和双侧箭头。部分大屏设备请开启系统自动旋转并转动设备。
 3. 点「开始」，中央倒计时后开始滚动。触摸正文暂停，点侧栏空白区域可恢复次要操作。横屏播放时中央台词区域保持固定。
 4. 点「剩余」查看字数、总时长和本次播放时间。点「分段」跳到章节，没有章节时按段落选择。
-
-![横屏预览](docs/screenshots/landscape.png)
-
-![播放时的专注模式](docs/screenshots/focus.png)
-
-<details>
-<summary>查看竖屏界面</summary>
-
-<img src="docs/screenshots/portrait.png" alt="句中竖屏界面" width="320">
-
-</details>
 
 ## 语速与教学提示
 

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="216" height="48" viewBox="0 0 216 48" role="img" aria-label="Android 2.0 APK">
+  <rect width="216" height="48" rx="13" fill="#85dfc0"/>
+  <path d="M25 14v13m-6-6 6 6 6-6M16 29v4h18v-4" fill="none" stroke="#102c27" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/>
+  <path d="M158 12v24" stroke="#102c27" opacity=".25"/>
+  <g font-family="Arial, sans-serif" font-weight="bold" fill="#102c27" text-anchor="middle">
+    <text x="97" y="30" font-size="16">Android 2.0</text>
+    <text x="186" y="29" font-size="13">APK</text>
+  </g>
+</svg>
