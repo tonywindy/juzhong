@@ -77,6 +77,27 @@ namespace Juzhong
 
         static void Roundtrip()
         {
+            string recoveryPath = Path.Combine(directory,"recovery.json");
+            var original = Library.Example();
+            original.Save(recoveryPath);
+            File.Copy(recoveryPath, recoveryPath + ".bak");
+            string goodBackup = File.ReadAllText(recoveryPath + ".bak");
+            File.WriteAllText(recoveryPath,"invalid");
+            bool recovered;
+            var restored = Library.LoadWithRecovery(recoveryPath, out recovered);
+            Check(recovered && restored.Current.text == original.Current.text, "recover valid backup");
+            Check(File.ReadAllText(recoveryPath + ".bak") == goodBackup &&
+                  Directory.GetFiles(directory,"recovery.json.damaged-*").Length == 1, "preserve backup and damaged original");
+            restored.Save(recoveryPath);
+            Check(Library.Load(recoveryPath + ".bak").Current.text == original.Current.text, "save after recovery preserves good backup");
+            File.Delete(recoveryPath);
+            restored = Library.LoadWithRecovery(recoveryPath, out recovered);
+            Check(recovered && Library.Load(recoveryPath).Current.text == original.Current.text, "restore missing primary");
+            File.WriteAllText(recoveryPath,"invalid");
+            File.WriteAllText(recoveryPath + ".bak","also invalid");
+            bool failed = false;
+            try { Library.LoadWithRecovery(recoveryPath, out recovered); } catch (InvalidDataException) { failed = true; }
+            Check(failed && File.ReadAllText(recoveryPath + ".bak") == "also invalid", "invalid backup is never overwritten");
             var lib = Library.Example();
             var file = Path.Combine(directory,"android.json");
             File.WriteAllText(file,"{\"juzhong\":1,\"drafts\":[{\"title\":\"测试\",\"text\":\"**课堂**\\n[停顿2秒]\\n你好\",\"anchor\":7,\"favorite\":true,\"pinned\":true,\"modified\":123},{\"title\":\"回收\",\"text\":\"回收站\",\"deleted\":true}]}");

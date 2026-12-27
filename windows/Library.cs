@@ -97,6 +97,31 @@ namespace Juzhong
             return lib;
         }
 
+        // Restore only after validating the backup, and never use the damaged primary as a backup.
+        public static Library LoadWithRecovery(string file, out bool recovered)
+        {
+            recovered = false;
+            if (!File.Exists(file) && !File.Exists(file + ".bak")) return Example();
+            try { return Load(file); }
+            catch (Exception primaryError) {
+                Library backup;
+                try { backup = Load(file + ".bak"); }
+                catch (Exception backupError) {
+                    throw new InvalidDataException("稿件库和备份均无法读取，请保留原文件。", new AggregateException(primaryError, backupError));
+                }
+                if (File.Exists(file)) File.Copy(file, file + ".damaged-" + Guid.NewGuid().ToString("N"));
+                // Copy to a new temporary file before replacement, leaving the good backup untouched.
+                string temp = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(file)), Path.GetRandomFileName());
+                try {
+                    File.Copy(file + ".bak", temp);
+                    if (File.Exists(file)) File.Replace(temp, file, null);
+                    else File.Move(temp, file);
+                } finally { if (File.Exists(temp)) File.Delete(temp); }
+                recovered = true;
+                return backup;
+            }
+        }
+
         public static void Validate(string title, string text)
         {
             if (title.Length + text.Length > 400000) throw new InvalidDataException("单篇稿件请控制在 40 万字内。");

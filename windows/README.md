@@ -26,7 +26,7 @@ Windows 10 / 11，.NET Framework 4.8。解压后打开 Juzhong.exe，或将一�
 
 - 在安卓「稿件 → 导入与备份」中备份全部稿件，将 JSON 文件复制到电脑后用 Ctrl+O 打开。只追加未删除稿件，不导入回收站。也可导入 UTF-8 TXT。
 - 点稿件名称，在稿件库中点「备份全部」导出兼容安卓版的 JSON。安卓选择「从备份追加恢复」。反复导入会生成副本。
-- 本地稿件存储在 `%LOCALAPPDATA%\Juzhong\library.json`，保存时保留上一份文件 `library.json.bak`。稿件为明文，请妥善保管。建议定期导出备份。
+- 本地稿件存储在 `%LOCALAPPDATA%\Juzhong\library.json`，保存时保留上一份文件 `library.json.bak`。稿件为明文，请妥善保管。主库无法读取时会先验证备份，从有效备份恢复并保留损坏的原文件；若备份也无法读取，程序会停止启动并保留两份文件。建议定期导出备份。
 
 ## 源码构建
 

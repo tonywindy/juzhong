@@ -60,7 +60,9 @@ namespace Juzhong
                     var app = CreateApplication();
                     string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Juzhong");
                     string file = Path.Combine(folder,"library.json");
-                    Library lib = File.Exists(file) ? Library.Load(file) : Library.Example();
+                    bool recovered;
+                    Library lib = Library.LoadWithRecovery(file, out recovered);
+                    if (recovered) MessageBox.Show("稿件库无法读取，已从备份恢复。损坏的原文件（如有）已保留在稿件目录。", "句中");
                     var desktop = new Desktop(lib,file);
                     if (args.Length > 0 && File.Exists(args[0])) desktop.Import(args[0]);
                     app.Run(desktop.Window);
