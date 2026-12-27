@@ -147,15 +147,27 @@ public class DraftListActivity extends Screen {
                 case 2:
                     EditText name=new EditText(this);
                     name.setSingleLine();
-                    name.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(256)});
                     name.setText(d.title);
-                    new AlertDialog.Builder(this).setTitle("重命名").setView(name).setNegativeButton("取消",null)
-                        .setPositiveButton("保存",(dialog,n)->{
+                    AlertDialog rename=new AlertDialog.Builder(this).setTitle("重命名").setView(name).setNegativeButton("取消",null)
+                        .setPositiveButton("保存",null).create();
+                    rename.setOnShowListener(ignored->rename.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
                             String s=name.getText().toString().trim();
-                            if (!s.isEmpty()) { d.title=s;store.put(d);reload(); }
-                        }).show();
+                            if (s.isEmpty()) { name.setError("请输入标题"); return; }
+                            if (s.length()>256 || s.length()+d.text.length()>400000) {
+                                name.setError("标题不超过 256 字，标题和正文合计不超过 40 万字"); return;
+                            }
+                            Draft next=d.copy(); next.title=s;
+                            try { store.put(next); d.adopt(next); reload(); rename.dismiss(); }
+                            catch (RuntimeException e) { name.setError("保存失败，请检查存储空间后重试"); }
+                        }));
+                    rename.show();
                     return;
-                case 3: store.put(new Draft(d.title+"（副本）",d.text));reload();return;
+                case 3:
+                    String copyTitle=d.title+"（副本）";
+                    if (copyTitle.length()+d.text.length()>400000) { toast("稿件过长，请先缩短标题或正文再复制"); return; }
+                    try { store.put(new Draft(copyTitle,d.text)); reload(); }
+                    catch (RuntimeException e) { toast("复制失败，请检查存储空间后重试"); }
+                    return;
                 case 4: export(d);return;
                 case 5: d.deleted=true; break;
             }

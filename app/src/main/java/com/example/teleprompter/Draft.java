@@ -14,6 +14,17 @@ final class Draft {
         this.text = text;
     }
 
+    Draft copy() {
+        Draft d = new Draft(title, text);
+        d.id=id; d.anchor=anchor; d.favorite=favorite; d.pinned=pinned;
+        d.deleted=deleted; d.modified=modified;
+        return d;
+    }
+
+    void adopt(Draft d) {
+        title=d.title; text=d.text; anchor=d.anchor; modified=d.modified;
+    }
+
     // Keep the position in a common prefix or suffix when text before it changes.
     void revise(String next) {
         if (text.equals(next)) return;

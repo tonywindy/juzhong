@@ -13,6 +13,7 @@ public class SmokeInstrumentation extends Instrumentation {
     private Activity activity;
     private int checks;
     private boolean preview, rotatedDevice;
+    private String regression;
     private java.util.Map<String,?> original;
     private void restoreOriginal() {
         if(activity!=null) {runOnMainSync(()->activity.finish()); settle();}
@@ -29,7 +30,7 @@ public class SmokeInstrumentation extends Instrumentation {
         if (rotatedDevice) getUiAutomation().setRotation(android.app.UiAutomation.ROTATION_UNFREEZE);
         getTargetContext().deleteDatabase(DraftRepository.databaseName);
     }
-    @Override public void onCreate(Bundle args) { super.onCreate(args); preview=args!=null && "true".equals(args.getString("preview")); start(); }
+    @Override public void onCreate(Bundle args) { super.onCreate(args); preview=args!=null && "true".equals(args.getString("preview")); regression=args==null?null:args.getString("regression"); start(); }
     private Object field(Object o,String name) {
         try {Field f=o.getClass().getDeclaredField(name); f.setAccessible(true); return f.get(o);} catch(Exception e){throw new RuntimeException(e);}
     }
@@ -46,6 +47,15 @@ public class SmokeInstrumentation extends Instrumentation {
     }
     private void check(boolean b,String message) {if(!b)throw new AssertionError(message); checks++;}
     private void settle() {runOnMainSync(()->{}); SystemClock.sleep(250); runOnMainSync(()->{});}
+    private java.util.List<android.view.accessibility.AccessibilityNodeInfo> waitForText(String text) {
+        java.util.List<android.view.accessibility.AccessibilityNodeInfo> found=java.util.Collections.emptyList();
+        for (int i=0;i<20 && found.isEmpty();i++) {
+            android.view.accessibility.AccessibilityNodeInfo root=getUiAutomation().getRootInActiveWindow();
+            if (root!=null) found=root.findAccessibilityNodeInfosByText(text);
+            if (found.isEmpty()) SystemClock.sleep(250);
+        }
+        return found;
+    }
     private void launch() {activity=startActivitySync(new Intent(getTargetContext(),MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); settle();}
     private void screenshot(String name) throws Exception {
         android.graphics.Bitmap bitmap=getUiAutomation().takeScreenshot();
@@ -73,6 +83,133 @@ public class SmokeInstrumentation extends Instrumentation {
         runOnMainSync(()->{set(activity,"countdown",0);invoke("togglePlay");});
         SystemClock.sleep(900); screenshot("ui-focus");
     }
+    private void checkMigrationFailure() throws Exception {
+        android.content.SharedPreferences preferences=getTargetContext().getSharedPreferences("teleprompter",0);
+        String bad="[{\"id\":\"first\",\"text\":\"one\"},{\"id\":\"second\"}]";
+        preferences.edit().clear().putString("drafts",bad).commit();
+        boolean failed=false;
+        try (DraftRepository db=new DraftRepository(getTargetContext())) { db.all(); }
+        catch (RuntimeException expected) { failed=true; }
+        check(failed && preferences.getString("drafts","").equals(bad),"invalid later legacy item must abort and preserve source");
+        Activity failedMigration=startActivitySync(new Intent(getTargetContext(),MainActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK));
+        settle();
+        check(!waitForText("旧稿迁移失败").isEmpty() && !waitForText("导出原始数据").isEmpty(),"migration failure offers export and retry");
+        java.util.List<android.view.accessibility.AccessibilityNodeInfo> close=waitForText("关闭");
+        check(!close.isEmpty() && close.get(0).performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK),"close migration error safely");
+        settle();
+        preferences.edit().putString("drafts","[{\"id\":\"first\",\"text\":\"one\"},{\"id\":\"second\",\"text\":\"two\"}]").commit();
+        try (DraftRepository db=new DraftRepository(getTargetContext())) { check(db.all().size()==2,"retry migration after invalid input"); }
+        try (DraftRepository db=new DraftRepository(getTargetContext())) { check(db.all().size()==2,"retry migration remains idempotent"); }
+        getTargetContext().deleteDatabase(DraftRepository.databaseName);
+    }
+
+    private void checkEditorSafety() throws Exception {
+        android.content.SharedPreferences preferences=getTargetContext().getSharedPreferences("teleprompter",0);
+        preferences.edit().clear().commit();
+        StringBuilder body=new StringBuilder();
+        for(int i=0;i<399999;i++) body.append('x');
+        String longBody=body.toString();
+        check(!EditPolicy.allows("a",longBody,"ab",longBody,true),"title growth must not exceed combined limit");
+        check(!EditPolicy.allows("a",longBody,"a",longBody+"x",false),"body growth must not exceed combined limit");
+        check(EditPolicy.allows("a",longBody,"a",longBody.substring(1),false),"shrinking remains allowed");
+        Draft draft=new Draft("a","original");
+        try (DraftRepository db=new DraftRepository(getTargetContext())) { db.put(draft); db.select(draft); }
+        try (DraftRepository db=new DraftRepository(getTargetContext())) {
+            db.getWritableDatabase().execSQL("CREATE TRIGGER fail_editor BEFORE INSERT ON drafts BEGIN SELECT RAISE(ABORT,'simulated failure'); END");
+        }
+        Activity editing=startActivitySync(new Intent(getTargetContext(),EditorActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        settle();
+        runOnMainSync(()->{
+            ((EditText)field(editing,"editor")).setText("unsaved edit");
+            editing.finish();
+            check(!editing.isFinishing(),"save failure blocks leaving");
+            Draft inMemory=(Draft)field(editing,"draft");
+            check(inMemory.text.equals("original") && inMemory.modified==draft.modified,"failed write leaves persisted state unchanged");
+        });
+        try (DraftRepository db=new DraftRepository(getTargetContext())) { check(db.current().text.equals("original"),"failed write leaves database unchanged"); }
+        ActivityMonitor monitor=addMonitor(EditorActivity.class.getName(),null,false);
+        runOnMainSync(editing::recreate);
+        Activity recreated=waitForMonitorWithTimeout(monitor,10000); removeMonitor(monitor);
+        check(recreated!=null,"editor recreated after failure"); settle();
+        check(((EditText)field(recreated,"editor")).getText().toString().equals("unsaved edit"),"unsaved edit survives recreation");
+        EditorRecovery journal=new EditorRecovery(getTargetContext(),draft.id);
+        check(journal.exists() && journal.read()[1].equals("unsaved edit"),"failed edit has durable recovery copy");
+        ActivityMonitor reopenMonitor=addMonitor(EditorActivity.class.getName(),null,false);
+        getTargetContext().startActivity(new Intent(getTargetContext(),EditorActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK));
+        Activity reopened=waitForMonitorWithTimeout(reopenMonitor,10000); removeMonitor(reopenMonitor);
+        check(reopened!=null,"editor reopened");
+        settle();
+        check((Boolean)field(reopened,"recoveryPending"),"reopening offers recovery");
+        java.util.List<android.view.accessibility.AccessibilityNodeInfo> choices=waitForText("恢复编辑");
+        check(!choices.isEmpty() && choices.get(0).performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK),"select recovery");
+        settle();
+        check(((EditText)field(reopened,"editor")).getText().toString().equals("unsaved edit"),"reopen restores pending edit");
+        try (DraftRepository db=new DraftRepository(getTargetContext())) { db.getWritableDatabase().execSQL("DROP TRIGGER fail_editor"); }
+        runOnMainSync(reopened::finish); settle();
+        runOnMainSync(recreated::finish); settle();
+        try (DraftRepository db=new DraftRepository(getTargetContext())) { check(db.current().text.equals("unsaved edit"),"retry persists edit"); }
+        Activity noDisk=startActivitySync(new Intent(getTargetContext(),EditorActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        settle();
+        String name=java.util.UUID.nameUUIDFromBytes(draft.id.getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
+        java.io.File blocker=new java.io.File(getTargetContext().getFilesDir(),"editor-recovery-"+name+".json.new");
+        check(blocker.mkdir(),"simulate recovery file write failure");
+        try (DraftRepository db=new DraftRepository(getTargetContext())) {
+            db.getWritableDatabase().execSQL("CREATE TRIGGER fail_again BEFORE INSERT ON drafts BEGIN SELECT RAISE(ABORT,'simulated'); END");
+        }
+        runOnMainSync(()->{
+            ((EditText)field(noDisk,"editor")).setText("copy this edit");
+            noDisk.finish();
+            check(!noDisk.isFinishing() && ((TextView)field(noDisk,"count")).getText().toString().contains("恢复副本均失败"),
+                    "both storage failures block exit and explain copying");
+        });
+        check(blocker.delete(),"remove synthetic file failure");
+        try (DraftRepository db=new DraftRepository(getTargetContext())) { db.getWritableDatabase().execSQL("DROP TRIGGER fail_again"); }
+        runOnMainSync(noDisk::finish); settle();
+        try (DraftRepository db=new DraftRepository(getTargetContext())) { check(db.current().text.equals("copy this edit"),"retry succeeds after both failures"); }
+        getTargetContext().deleteDatabase(DraftRepository.databaseName);
+    }
+
+    private void checkUndoFailures() throws Exception {
+        android.content.SharedPreferences preferences=getTargetContext().getSharedPreferences("teleprompter",0);
+        preferences.edit().clear().commit();
+        StringBuilder body=new StringBuilder();
+        for(int i=0;i<399999;i++) body.append('x');
+        try (DraftRepository db=new DraftRepository(getTargetContext())) {
+            Draft d=new Draft("a",body.toString()); db.put(d); db.select(d);
+            int initialCount=db.all().size();
+            preferences.edit().putString("undoId",d.id).putString("undoText","older undo").putInt("undoAnchor",0).commit();
+            db.getWritableDatabase().execSQL("CREATE TRIGGER fail_clear BEFORE INSERT ON drafts BEGIN SELECT RAISE(ABORT,'simulated'); END");
+            boolean failed=false;
+            try { db.clear(d); } catch (RuntimeException expected) { failed=true; }
+            check(failed && d.text.equals(body.toString()) && db.current().text.equals(d.text) &&
+                    db.canUndo(d) && preferences.getString("undoText","").equals("older undo"),"failed clear preserves original and earlier undo");
+            db.getWritableDatabase().execSQL("DROP TRIGGER fail_clear");
+            db.clear(d);
+            try (DraftRepository reopened=new DraftRepository(getTargetContext())) {
+                check(reopened.canUndo(d),"clear undo survives repository reopen");
+            }
+            d.title="ab"; d.text="replacement"; db.put(d);
+            failed=false;
+            try { db.undo(d); } catch (IllegalStateException expected) { failed=true; }
+            check(failed && d.text.equals("replacement") && db.canUndo(d),"oversized undo retains both versions");
+            d.title="a"; db.put(d);
+            db.getWritableDatabase().execSQL("CREATE TRIGGER fail_undo BEFORE INSERT ON drafts WHEN NEW.id='"+d.id+"' BEGIN SELECT RAISE(ABORT,'simulated'); END");
+            failed=false;
+            try { db.undo(d); } catch (RuntimeException expected) { failed=true; }
+            check(failed && db.all().size()==initialCount && d.text.equals("replacement") && db.canUndo(d),"failed undo rolls back copy and keeps recovery");
+            db.getWritableDatabase().execSQL("DROP TRIGGER fail_undo");
+            db.undo(d);
+            check(d.text.equals(body.toString()) && db.all().size()==initialCount+1 && !db.canUndo(d),"undo retry preserves replacement and restores original");
+            d.text="small"; db.put(d);
+            preferences.edit().putString("undoId",d.id).putString("undoText","legacy undo").putInt("undoAnchor",0).commit();
+            db.undo(d);
+            check(d.text.equals("legacy undo") && !db.canUndo(d),"older preference undo remains restorable");
+        }
+        getTargetContext().deleteDatabase(DraftRepository.databaseName);
+    }
+
     private void checkMigration() throws Exception {
         android.content.SharedPreferences preferences=getTargetContext().getSharedPreferences("teleprompter",0);
         preferences.edit().clear().putString("selected","second").putString("drafts",
@@ -198,7 +335,13 @@ public class SmokeInstrumentation extends Instrumentation {
         getTargetContext().deleteDatabase(DraftRepository.databaseName);
         original=new java.util.HashMap<>(getTargetContext().getSharedPreferences("teleprompter",0).getAll());
         try {
+            if ("editor".equals(regression)) {
+                checkEditorSafety(); restoreOriginal(); result.putString("stream","PASS: editor regression\n"); finish(Activity.RESULT_OK,result); return;
+            }
             if(preview) {capturePreview(); restoreOriginal(); result.putString("stream","PASS: portrait and landscape UI screenshots captured\n"); finish(Activity.RESULT_OK,result); return;}
+            checkMigrationFailure();
+            checkEditorSafety();
+            checkUndoFailures();
             checkMigration();
             getTargetContext().getSharedPreferences("teleprompter",0).edit().clear().putString("script","旧版本稿件迁移验证").commit();
             launch(); rotate(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);

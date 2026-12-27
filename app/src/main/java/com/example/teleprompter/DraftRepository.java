@@ -25,18 +25,27 @@ final class DraftRepository extends SQLiteOpenHelper {
             for (int i=0; i<list.length(); i++) {
                 JSONObject item = list.getJSONObject(i);
                 Draft d = decode(item);
+                validateSize(d.title,d.text);
                 d.id = item.getString("id");
                 db.insertOrThrow("drafts", null, values(d));
             }
             if (list.length() > 0) return;
-        } catch (JSONException | SQLiteConstraintException e) {
-            prefs.edit().putString("draftsRecovery", legacy).apply();
+            Draft initial=new Draft("我的第一篇稿件",
+                    prefs.getString("script", "今天，我们只需要\n把注意力放在眼前。\n让表达自然发生。"));
+            validateSize(initial.title,initial.text);
+            db.insertOrThrow("drafts", null, values(initial));
+        } catch (JSONException | SQLiteException e) {
+            // Propagate: SQLiteOpenHelper rolls back the entire creation transaction.
+            // The original preferences remain untouched and can be retried.
+            throw new MigrationException(e);
         }
-        db.insertOrThrow("drafts", null, values(new Draft("我的第一篇稿件",
-                prefs.getString("script", "今天，我们只需要\n把注意力放在眼前。\n让表达自然发生。"))));
     }
 
     @Override public void onUpgrade(SQLiteDatabase db,int from,int to) {}
+
+    static final class MigrationException extends RuntimeException {
+        MigrationException(Throwable cause) { super(cause); }
+    }
 
     private static ContentValues values(Draft d) {
         ContentValues v = new ContentValues();
@@ -52,8 +61,10 @@ final class DraftRepository extends SQLiteOpenHelper {
     }
 
     void put(Draft d) {
-        d.modified = System.currentTimeMillis();
-        getWritableDatabase().replaceOrThrow("drafts", null, values(d));
+        Draft next=d.copy();
+        next.modified = System.currentTimeMillis();
+        getWritableDatabase().replaceOrThrow("drafts", null, values(next));
+        d.modified=next.modified;
     }
 
     void position(Draft d) {
@@ -62,24 +73,73 @@ final class DraftRepository extends SQLiteOpenHelper {
         getWritableDatabase().update("drafts", v, "id=?", new String[]{d.id});
     }
 
+    private static void ensureUndoTable(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS clear_undo(slot INTEGER PRIMARY KEY,draft_id TEXT,body TEXT,anchor INTEGER)");
+    }
+    private static final class UndoData {
+        String id,text;
+        int anchor;
+    }
+    private UndoData readUndo(SQLiteDatabase db) {
+        try (Cursor c=db.rawQuery("SELECT draft_id,body,anchor FROM clear_undo WHERE slot=1",null)) {
+            if (c.moveToFirst()) {
+                UndoData result=new UndoData();
+                result.id=c.getString(0); result.text=c.getString(1); result.anchor=c.getInt(2);
+                return result;
+            }
+        }
+        // Keep undo information created by older versions available after upgrade.
+        if (!prefs.contains("undoId") || !prefs.contains("undoText")) return null;
+        UndoData legacy=new UndoData();
+        legacy.id=prefs.getString("undoId",null); legacy.text=prefs.getString("undoText","");
+        legacy.anchor=prefs.getInt("undoAnchor",0);
+        return legacy;
+    }
+    private void forgetLegacyUndo() {
+        prefs.edit().remove("undoText").remove("undoId").remove("undoAnchor").apply();
+    }
     boolean canUndo(Draft d) {
-        return d.id.equals(prefs.getString("undoId",null)) && prefs.contains("undoText");
+        SQLiteDatabase db=getWritableDatabase(); ensureUndoTable(db);
+        UndoData undo=readUndo(db);
+        return undo!=null && d.id.equals(undo.id);
     }
 
     void clear(Draft d) {
         if (d.text.isEmpty()) return;
-        prefs.edit().putString("undoText",d.text).putString("undoId",d.id).putInt("undoAnchor",d.anchor).apply();
-        d.revise("");
-        put(d);
+        SQLiteDatabase db=getWritableDatabase(); ensureUndoTable(db);
+        Draft next=d.copy(); next.revise("");
+        db.beginTransaction();
+        try {
+            ContentValues undo=new ContentValues();
+            undo.put("slot",1); undo.put("draft_id",d.id); undo.put("body",d.text); undo.put("anchor",d.anchor);
+            db.replaceOrThrow("clear_undo",null,undo);
+            put(next);
+            db.setTransactionSuccessful();
+        } finally { db.endTransaction(); }
+        d.adopt(next);
+        forgetLegacyUndo();
     }
 
     void undo(Draft d) {
-        if (!canUndo(d)) return;
-        if (!d.text.isEmpty()) put(new Draft(d.title+"（恢复前）",d.text));
-        d.text=prefs.getString("undoText","");
-        d.anchor=prefs.getInt("undoAnchor",0);
-        put(d);
-        prefs.edit().remove("undoText").remove("undoId").remove("undoAnchor").apply();
+        SQLiteDatabase db=getWritableDatabase(); ensureUndoTable(db);
+        Draft next=d.copy();
+        db.beginTransaction();
+        try {
+            UndoData undo=readUndo(db);
+            if (undo==null || !d.id.equals(undo.id)) return;
+            next.text=undo.text; next.anchor=undo.anchor;
+            Draft copy=new Draft(d.title+"（恢复前）",d.text);
+            try {
+                validateSize(next.title,next.text);
+                if (!d.text.isEmpty()) validateSize(copy.title,copy.text);
+            } catch (JSONException e) { throw new IllegalStateException("稿件超过 40 万字，请先缩短标题或正文",e); }
+            if (!d.text.isEmpty()) put(copy);
+            put(next);
+            db.delete("clear_undo","slot=1",null);
+            db.setTransactionSuccessful();
+        } finally { db.endTransaction(); }
+        d.adopt(next);
+        forgetLegacyUndo();
     }
 
     void select(Draft d) {

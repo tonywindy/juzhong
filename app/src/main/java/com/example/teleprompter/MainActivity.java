@@ -26,13 +26,59 @@ public class MainActivity extends Screen {
     private long lastFrame,countdownEnd;
     private double session;
     private boolean refresh;
+    private boolean legacyWarningShown;
+    private static final int EXPORT_LEGACY=71;
     private int activeLine;
     private float subLine;
     private int resumeAnchor=-1;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        load();
+        loadOrRetry();
+    }
+    private void loadOrRetry() {
+        try {
+            load();
+            if (!legacyWarningShown && prefs.contains("draftsRecovery")) {
+                legacyWarningShown=true;
+                new android.app.AlertDialog.Builder(this).setTitle("发现旧版迁移恢复数据")
+                        .setMessage("旧版本可能只迁移了部分稿件。原始数据仍在本机，可先导出备份，避免重复导入覆盖现有稿件。")
+                        .setPositiveButton("导出原始数据",(d,i)->exportLegacy())
+                        .setNegativeButton("稍后",null).show();
+            }
+        }
+        catch (DraftRepository.MigrationException e) {
+            new android.app.AlertDialog.Builder(this).setTitle("旧稿迁移失败")
+                    .setMessage("原始旧稿仍保留在本机，未提交部分迁移。可导出原始数据备份，排查问题后重试。")
+                    .setCancelable(false).setPositiveButton("重试",(d,i)->loadOrRetry())
+                    .setNeutralButton("导出原始数据",(d,i)->exportLegacy())
+                    .setNegativeButton("关闭",(d,i)->finish()).show();
+        }
+    }
+    private void exportLegacy() {
+        android.content.Intent intent=new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(android.content.Intent.CATEGORY_OPENABLE);
+        intent.setType("application/json");
+        intent.putExtra(android.content.Intent.EXTRA_TITLE,"句中旧稿原始数据.json");
+        try { startActivityForResult(intent,EXPORT_LEGACY); }
+        catch (android.content.ActivityNotFoundException e) { toast("找不到文件选择器"); loadOrRetry(); }
+    }
+    @Override protected void onActivityResult(int request,int result,android.content.Intent data) {
+        super.onActivityResult(request,result,data);
+        if (request!=EXPORT_LEGACY) return;
+        if (result==RESULT_OK && data!=null && data.getData()!=null) {
+            try {
+                String json=new org.json.JSONObject().put("draftsRaw",prefs.getString("drafts","[]"))
+                        .put("draftsRecovery",prefs.getString("draftsRecovery",""))
+                        .put("script",prefs.getString("script","")).put("selected",prefs.getString("selected","")).toString();
+                try (java.io.OutputStream out=getContentResolver().openOutputStream(data.getData(),"wt")) {
+                    if (out==null) throw new java.io.IOException("No output stream");
+                    out.write(json.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                }
+                toast("原始数据已导出");
+            } catch (Exception e) { toast("导出失败，原始数据仍保留在本机"); }
+        }
+        loadOrRetry();
     }
     @Override protected void onResume() {
         super.onResume();
@@ -526,7 +572,7 @@ public class MainActivity extends Screen {
                 .putBoolean("mirrored",mirrored).apply();
     }
     @Override protected void onPause() {
-        pause();
+        if (scroll!=null) pause();
         super.onPause();
     }
     @Override protected void onDestroy() {
